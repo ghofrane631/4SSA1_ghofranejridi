@@ -3,13 +3,11 @@ pipeline {
 
     tools {
         maven 'M3'
-        jdk 'JDK17'
+        jdk 'JDK21'
     }
 
-    environment {
-        // Jenkins tourne dans Docker : il doit joindre MySQL via l'adresse du PC
-        SPRING_DATASOURCE_URL = 'jdbc:mysql://host.docker.internal:3306/test_db?createDatabaseIfNotExist=true'
-    }
+    // Jenkins tourne dans la VM Ubuntu (Vagrant) : MySQL est sur localhost:3306
+    // (conteneur Docker mysql-devops dans la VM), comme dans application.properties.
 
     stages {
         stage('Checkout') {
