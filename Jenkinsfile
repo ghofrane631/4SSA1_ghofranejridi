@@ -2,8 +2,8 @@ pipeline {
     agent any
 
     tools {
-        maven 'M3'
-        jdk 'JDK21'
+        maven 'M2_HOME'
+        jdk 'JAVA_HOME'
     }
 
     // Jenkins tourne dans la VM Ubuntu (Vagrant) : MySQL est sur localhost:3306
