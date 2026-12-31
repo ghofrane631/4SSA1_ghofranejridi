@@ -1,0 +1,94 @@
+pipeline {
+    agent any
+
+    tools {
+        maven 'M2_HOME'
+        jdk 'JAVA_HOME'
+    }
+
+    environment {
+        // Jenkins est installé dans la VM : MySQL (conteneur mysql-devops) est sur localhost
+        SPRING_DATASOURCE_URL = 'jdbc:mysql://localhost:3306/test_db?createDatabaseIfNotExist=true'
+        BACKEND_IMAGE  = 'ghofranejridi-4ssa1-gestionprojets'
+        FRONTEND_IMAGE = 'ghofranejridi-4ssa1-gestionprojets-frontend'
+        TAG = "${BUILD_NUMBER}"
+    }
+
+    stages {
+        stage('Checkout') {
+            steps {
+                git branch: 'main',
+                    credentialsId: 'github-creds',
+                    url: 'https://github.com/ghofrane631/4SSA1_ghofranejridi.git'
+            }
+        }
+        stage('Clean') {
+            steps {
+                dir('backend') {
+                    sh 'mvn clean'
+                }
+            }
+        }
+        stage('Compile') {
+            steps {
+                dir('backend') {
+                    sh 'mvn compile'
+                }
+            }
+        }
+        stage('Unit Tests') {
+            steps {
+                dir('backend') {
+                    sh 'mvn test'
+                }
+            }
+        }
+        stage('Package JAR') {
+            steps {
+                dir('backend') {
+                    sh 'mvn package -DskipTests'
+                }
+            }
+        }
+
+        // ================= Atelier 4 : Docker =================
+        stage('Docker Build') {
+            steps {
+                sh 'docker compose build'
+                sh 'docker tag ${BACKEND_IMAGE}:latest  ${BACKEND_IMAGE}:${TAG}'
+                sh 'docker tag ${FRONTEND_IMAGE}:latest ${FRONTEND_IMAGE}:${TAG}'
+            }
+        }
+        stage('Docker Push') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'dockerhub-creds',
+                                                  usernameVariable: 'DOCKER_USER',
+                                                  passwordVariable: 'DOCKER_PASS')]) {
+                    sh '''
+                        echo "$DOCKER_PASS" | docker login -u "$DOCKER_USER" --password-stdin
+                        for IMG in $BACKEND_IMAGE $FRONTEND_IMAGE; do
+                            docker tag $IMG:$TAG    $DOCKER_USER/$IMG:$TAG
+                            docker tag $IMG:latest  $DOCKER_USER/$IMG:latest
+                            docker push $DOCKER_USER/$IMG:$TAG
+                            docker push $DOCKER_USER/$IMG:latest
+                        done
+                        docker logout
+                    '''
+                }
+            }
+        }
+        stage('Deploy (Docker Compose)') {
+            steps {
+                sh 'docker compose down || true'
+                sh 'docker compose up -d'
+                sh 'docker compose ps'
+            }
+        }
+    }
+
+    post {
+        success {
+            archiveArtifacts artifacts: 'backend/target/*.jar', fingerprint: true
+        }
+    }
+}
